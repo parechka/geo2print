@@ -1,0 +1,22 @@
+# environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+
+# downloaded data and build outputs (can be large; may contain your locations)
+cache/
+out/
+*.stl
+*.3mf
+*.glb
+*.obj
+
+# editors / OS / tools
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>geo2print</title>
+<script>try { const t = JSON.parse(localStorage.getItem('g2p.theme') || '"dark"'); if (t === 'light') document.documentElement.dataset.theme = 'light'; } catch {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght,SHRP@300..800,0..100&family=Martian+Mono:wdth,wght@75..112.5,300..600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header class="bar">
+  <div class="mark" aria-label="geo2print"><span class="mark-geo">geo</span><span class="mark-2">2</span><span class="mark-print">print</span></div>
+  <form class="search" id="search" role="search">
+    <input id="q" type="search" autocomplete="off" data-i18n-placeholder="searchPh">
+    <ul id="hits" class="hits" role="listbox" hidden></ul>
+  </form>
+  <div class="readout" id="readout" aria-live="polite"></div>
+  <div class="bar-right">
+    <div class="seg small" id="basemap" role="group" aria-label="Basemap"></div>
+    <div class="seg small" id="theme" role="group" aria-label="Theme">
+      <button type="button" data-theme-v="dark" data-i18n="themeDark"></button><button type="button" data-theme-v="light" data-i18n="themeLight"></button>
+    </div>
+    <div class="seg small" id="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button>
+    </div>
+  </div>
+</header>
+
+<main class="grid">
+  <aside class="params" id="params" aria-label="Parameters">
+    <div class="presets">
+      <div class="label" data-i18n="detail"></div>
+      <div class="seg" id="presets" role="group"></div>
+    </div>
+    <div id="groups"></div>
+  </aside>
+
+  <section class="mapwrap" aria-label="Map">
+    <div id="map"></div>
+    <div class="maptools">
+      <button type="button" class="tool" id="frameHere" data-i18n="frameHere"></button>
+      <button type="button" class="tool" id="zoomFrame" data-i18n="zoomFrame"></button>
+    </div>
+    <div class="notice" id="notice" hidden></div>
+  </section>
+
+  <section class="out" aria-label="Output">
+    <div class="viewport" id="viewport">
+      <canvas id="view3d"></canvas>
+      <div class="view-empty" id="viewEmpty"><p data-i18n="emptyPreview"></p></div>
+      <div class="viewtools">
+        <label class="swatch" id="singleColor" hidden><input type="color" aria-label="Preview colour"></label>
+        <button type="button" class="tool" id="tint" aria-pressed="true" hidden data-i18n="tintBtn"></button>
+        <button type="button" class="tool" data-view="iso" data-i18n="viewIso"></button>
+        <button type="button" class="tool" data-view="top" data-i18n="viewTop"></button>
+        <button type="button" class="tool" data-view="close" data-i18n="viewClose"></button>
+        <button type="button" class="tool" id="expand" aria-pressed="false" data-i18n="expand"></button>
+      </div>
+      <div class="dims" id="dims"></div>
+      <label class="sun" id="sunWrap"><span aria-hidden="true">☀</span><input type="range" id="sun" min="4" max="88" step="1" aria-label="Sun height"></label>
+    </div>
+
+    <div class="rail" id="rail" aria-label="Layers"></div>
+
+    <div class="run">
+      <button type="button" class="primary" id="build"><span data-i18n="generate"></span><kbd>Ctrl ⏎</kbd></button>
+      <button type="button" class="ghost" id="cancel" hidden data-i18n="cancel"></button>
+      <div class="progress" id="progress" hidden><div class="pbar"><i id="pfill"></i></div><span id="pstage"></span></div>
+    </div>
+    <ol class="log" id="log" aria-live="polite"></ol>
+    <div class="results" id="results" hidden>
+      <dl class="stats" id="stats"></dl>
+      <div class="files" id="files"></div>
+    </div>
+  </section>
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<template id="tpl-num">
+  <div class="ctl num">
+    <label class="row"><span class="name"></span><span class="val"><input type="number" inputmode="decimal"><em class="unit"></em></span></label>
+    <input type="range">
+  </div>
+</template>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Python 3.11+. Versions are the ones geo2print was developed and tested with.
+fastapi==0.165.0
+uvicorn==0.55.0
+numpy==2.4.6
+scipy==1.17.1
+shapely==2.2.0
+pyproj==3.7.2
+manifold3d==3.5.5
+pymeshfix==0.18.1
+trimesh==5.2.2
+matplotlib==3.11.2
+tifffile==2026.3.3
+imagecodecs==2026.3.6
+DracoPy==2.2.0
+requests==2.34.2
+psutil==7.2.2
