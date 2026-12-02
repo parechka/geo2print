@@ -59,6 +59,14 @@ class Road:
 
 
 @dataclass
+class Rail:
+    geom: object            # LineString (м)
+    kind: str               # rail | light_rail | tram | subway | narrow_gauge
+    service: bool = False   # пути станций и депо: siding / yard / spur / crossover
+    bridge: bool = False
+
+
+@dataclass
 class Landmark:
     name: str
     P: object               # (N,3) локальные метры, z от основания
@@ -74,7 +82,8 @@ class MapData:
     landmarks: list = field(default_factory=list)
     roads: list = field(default_factory=list)
     road_islands: object = None          # разделители/островки (полигоны), Яндекс HD
-    rails: list = field(default_factory=list)
+    rails: list = field(default_factory=list)        # Rail
+    bridges: list = field(default_factory=list)      # shapely (м): пролёты мостов любого источника
     water: list = field(default_factory=list)        # (Polygon, kind: river|lake|fountain)
     water_lines: list = field(default_factory=list)  # (LineString, width м)
     vegetation: list = field(default_factory=list)   # (Polygon, kind: park|forest|grass|scrub|lawn)

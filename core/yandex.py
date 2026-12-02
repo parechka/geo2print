@@ -291,7 +291,7 @@ def parse_tiles(tiles, proj, data: MapData, opts, log=print, layers=("buildings"
                 frame=None):
     """Разбор тайлов в общий формат. frame — shapely (м) для отбора мешей/моделей."""
     groups = {}
-    hd_road, hd_div, lawn, car_lines = [], [], [], []
+    hd_road, hd_div, lawn, car_lines, hd_bridge = [], [], [], [], []
     model_feats, mesh_feats = [], []
     for x, y, p in tiles:
         ext, feats = decode(p.read_bytes())
@@ -324,12 +324,15 @@ def parse_tiles(tiles, proj, data: MapData, opts, log=print, layers=("buildings"
                 if str(pr.get("z_level", 0)) not in ("0",) and pr.get("struct") != "bridge":
                     continue
                 tp = pr.get("type")
+                if pr.get("struct") == "bridge":
+                    hd_bridge += _poly(fe["parts"], conv, proj)
                 if tp in ("road", "service_area"):
                     hd_road += _poly(fe["parts"], conv, proj)
                 elif tp in ("divider", "island"):
                     hd_div += _poly(fe["parts"], conv, proj)
-            elif L == "vegetation" and t == "polygon" and "vegetation" in layers:
-                kind = "lawn" if "lawn" in str(pr.get("ft_type_name", "")) else "grass"
+            elif L in ("vegetation", "vegetation_planned", "hd_road_vegetation") and t == "polygon"                     and "vegetation" in layers:
+                ft = str(pr.get("ft_type_name", ""))
+                kind = "park" if L == "vegetation_planned" or "park" in ft else "lawn" if "lawn" in ft else "grass"
                 for g in _poly(fe["parts"], conv, proj):
                     lawn.append((g, kind))
             elif L == "road" and t == "line" and "roads" in layers:
@@ -365,11 +368,20 @@ def parse_tiles(tiles, proj, data: MapData, opts, log=print, layers=("buildings"
                 rk = min((rk for ln, rk in hd_lines if ln.intersects(p)), default=3)
                 data.roads.append(Road(p, rk, 0.0, src="yandex-hd"))
         for ln, rk, hd, br in car_lines:
+            if br:      # пролёт моста — любой класс, включая пешеходные и покрытые HD-полигонами
+                data.bridges.append(ln.buffer(WIDTH_Y[rk] / 2, cap_style="flat"))
             if hd and rk <= 6:
                 continue
             data.roads.append(Road(ln, rk, WIDTH_Y[rk], bridge=br, src="yandex"))
+        data.bridges += hd_bridge
     if "vegetation" in layers:
-        data.vegetation += [(close_seams(g), k) for g, k in lawn]
+        # один и тот же газон режется на куски по границам тайлов: сначала объединяем
+        # по виду, потом закрываем щели в стыках
+        for k in sorted(set(k for _, k in lawn)):
+            g = close_seams(U([g for g, kk in lawn if kk == k]).buffer(0))
+            for part in (g.geoms if hasattr(g, "geoms") else [g]):
+                if not part.is_empty and part.area >= 1.0:
+                    data.vegetation.append((part, k))
     data._y_models = model_feats
     data._y_meshes = mesh_feats
     log(f"Yandex: {len(data.buildings)} buildings, {len(mesh_feats)} detailed meshes, {len(model_feats)} models")

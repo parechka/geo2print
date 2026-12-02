@@ -162,11 +162,16 @@ g("buildings", L("Buildings", "Здания"), [
         L("Uses OSM roof:shape (pyramidal, cone, dome, onion) for small towers.",
           "Использует OSM roof:shape (шатёр, конус, купол, луковица) для небольших башен.")),
     sel("landmark_mode", L("Detailed models", "Детальные модели"), "exact",
-        [("exact", L("Exact", "Точно"), L("Prism under every triangle: crisp walls and slopes, no overhangs.",
-                                          "Призма под каждым треугольником: чёткие стены и скаты, без нависаний.")),
+        [("exact", L("Exact", "Точно"), L("Prism under every triangle: crisp walls and slopes, no overhangs. Fins, spikes and antennas thinner than the min feature are cut off.",
+                                          "Призма под каждым треугольником: чёткие стены и скаты, без нависаний. Рёбра, шипы и антенны тоньше мин. элемента срезаются.")),
+         ("blocky", L("Blocky", "Блоками"), L("Stepped tiers of the block size below: towers and domes become stacked blocks. Reads clearly at small scales and prints fast.",
+                                              "Ступени размера блока (ниже): башни и купола становятся стопками блоков. Хорошо читается в мелком масштабе и быстро печатается.")),
          ("off", L("Off", "Не использовать"), L("Plain extruded blocks only.", "Только выдавленные коробки."))],
         L("How Yandex 3D models and meshes are turned into printable solids.",
           "Как 3D-модели и меши Яндекса превращаются в печатные тела.")),
+    num("landmark_block_mm", L("Block size", "Размер блока"), 0.8, 0.2, 4, 0.1, "mm",
+        L("Blocky mode: height of each step and the plan detail (outlines simplified to half of it). Smaller = more detail.",
+          "Режим «Блоками»: высота ступени и детальность в плане (контуры упрощаются на половину размера). Меньше — детальнее.")),
 ])
 
 g("roads", L("Roads", "Дороги"), [
@@ -203,8 +208,30 @@ g("roads", L("Roads", "Дороги"), [
     num("road_simplify_m", L("Simplify outlines", "Упростить контуры"), 0.5, 0, 5, 0.1, "m",
         L("Douglas–Peucker tolerance on the ground.", "Допуск Дугласа–Пекера на местности.")),
     boo("bridges", L("Bridges over water", "Мосты над водой"), True,
-        L("Road bridges stay solid across rivers instead of being cut by water.",
-          "Мосты остаются сплошными над рекой, а не прорезаются водой.")),
+        L("Every bridge (road, rail, footbridge, from OSM and Yandex) stays solid across the water instead of being cut. Footbridges are widened to the min width.",
+          "Все мосты (автомобильные, железнодорожные, пешеходные, из OSM и Яндекса) остаются сушей над водой. Пешеходные расширяются до мин. ширины.")),
+    boo("rails", L("Railways", "Железные дороги"), True,
+        L("Surface railway tracks join the road layer (same relief and colour). Tunnels and underground sections are skipped. Data: OSM.",
+          "Наземные пути входят в слой дорог (тот же рельеф и цвет). Тоннели и подземные участки пропускаются. Данные: OSM.")),
+    mul("rail_kinds", L("Rail types", "Виды путей"), ["rail", "light_rail", "subway"],
+        [("rail", L("Railway", "Железная дорога"), L("Mainline, suburban and narrow-gauge tracks.",
+                                                    "Магистральные, пригородные и узкоколейные пути.")),
+         ("light_rail", L("Light rail", "Лёгкое метро / скоростной трамвай"), L("Light rail on its own right of way.",
+                                                                              "Лёгкий рельс на обособленном полотне.")),
+         ("subway", L("Metro, surface parts", "Метро, наземные участки"), L("Only open-air sections and depots: tunnels are always skipped.",
+                                                                           "Только открытые участки и депо: тоннели всегда пропускаются.")),
+         ("tram", L("Tram", "Трамвай"), L("Off by default: most tram tracks run inside streets that are already in the road layer.",
+                                          "По умолчанию выкл.: большинство трамвайных путей идёт по улицам, которые уже в слое дорог."))],
+        L("Which kinds of track are drawn.", "Какие виды путей рисовать.")),
+    boo("rail_yards", L("Station tracks & sidings", "Станционные пути и подъездные"), True,
+        L("Sidings, yard tracks and spurs. On: stations and yards read as wide bands, as on a real map. Off: running lines only.",
+          "Подъездные, парковые пути и тупики. Вкл.: станции и парки путей читаются широкими полосами, как на настоящей карте. Выкл.: только главные пути.")),
+    num("rail_width_m", L("Track bed width", "Ширина полотна"), 5, 2, 15, 0.5, "m",
+        L("Width of one track on the ground (sleepers and ballast). Never thinner than the road min width on the tile.",
+          "Ширина одного пути на местности (шпалы и балласт). На плитке не тоньше мин. ширины дорог.")),
+    num("rail_merge_m", L("Merge tracks closer than", "Сливать пути ближе"), 12, 0, 40, 1, "m",
+        L("Parallel tracks closer than this become one solid band, so a station is one corridor, not a comb of slits.",
+          "Параллельные пути ближе этого сливаются в одну полосу: станция — один коридор, а не гребёнка щелей.")),
 ])
 
 g("water", L("Water", "Вода"), [
@@ -271,14 +298,22 @@ g("print", L("Output", "Вывод"), [
 PRESETS = {
     "max": {"min_feature_mm": 0.45, "min_building_mm2": 0.3, "road_simplify_m": 0, "islands": "keep",
             "merge_carriageways_m": 0, "road_fill_holes_m2": 0, "simplify_bld_m": 0, "min_veg_mm2": 1,
-            "min_water_mm2": 1, "merge_gap_mm": 0.3, "road_min_width_mm": 0.45},
+            "min_water_mm2": 1, "merge_gap_mm": 0.3, "road_min_width_mm": 0.45, "landmark_block_mm": 0.4},
     "balanced": {"min_feature_mm": 0.6, "min_building_mm2": 0.6, "road_simplify_m": 0.5, "islands": "major",
                  "merge_carriageways_m": 8, "road_fill_holes_m2": 600, "simplify_bld_m": 0, "min_veg_mm2": 2,
-                 "min_water_mm2": 2, "merge_gap_mm": 0.4, "road_min_width_mm": 0.6},
+                 "min_water_mm2": 2, "merge_gap_mm": 0.4, "road_min_width_mm": 0.6, "landmark_block_mm": 0.8},
     "coarse": {"min_feature_mm": 0.9, "min_building_mm2": 2.0, "road_simplify_m": 2, "islands": "all",
                "merge_carriageways_m": 15, "road_fill_holes_m2": 3000, "simplify_bld_m": 1.5, "min_veg_mm2": 6,
-               "min_water_mm2": 6, "merge_gap_mm": 0.8, "road_min_width_mm": 0.9},
+               "min_water_mm2": 6, "merge_gap_mm": 0.8, "road_min_width_mm": 0.9, "landmark_block_mm": 1.6},
 }
+# Ползунок детализации 0…100: 0 = coarse, 50 = balanced (= умолчания), 100 = max; числа
+# интерполируются линейно между соседними якорями, выборы берутся у ближайшего якоря.
+DETAIL_TIP = L("One slider for every detail option: minimum feature, smallest buildings, water and lawns kept, road and outline "
+               "simplification, island filling and the block size. 0 = coarse, 50 = balanced (default), 100 = max detail. "
+               "Changing any of those options by hand shows 'Custom'.",
+               "Один ползунок для всех параметров детализации: мин. элемент, самые мелкие здания, вода и газоны, упрощение дорог "
+               "и контуров, заливка островков и размер блока. 0 — обобщённо, 50 — сбалансированно (по умолчанию), 100 — макс. детали. "
+               "Если поменять любой из этих параметров вручную, будет «Своя».")
 PRESET_TIPS = {
     "max": L("Keeps islands, small buildings and fine outlines. Heavier file, needs a fine nozzle.",
              "Сохраняет островки, мелкие здания и тонкие контуры. Тяжелее файл, нужно тонкое сопло."),
@@ -305,4 +340,5 @@ def defaults():
 
 
 def schema():
-    return {"groups": S, "presets": PRESETS, "preset_tips": PRESET_TIPS, "layers": LAYERS, "defaults": defaults()}
+    return {"groups": S, "presets": PRESETS, "preset_tips": PRESET_TIPS, "detail_tip": DETAIL_TIP, "layers": LAYERS,
+            "defaults": defaults()}

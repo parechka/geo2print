@@ -11,7 +11,7 @@ const T = {
     zoomFrame: 'Zoom to frame', emptyPreview: 'Set the frame on the map and press Generate.',
     viewIso: 'Iso', viewTop: 'Top', viewClose: 'Close-up', expand: 'Expand', collapse: 'Collapse',
     generate: 'Generate', cancel: 'Cancel', themeDark: 'Dark', themeLight: 'Light',
-    p_max: 'Max detail', p_balanced: 'Balanced', p_coarse: 'Coarse',
+    p_max: 'Max detail', p_balanced: 'Balanced', p_coarse: 'Coarse', p_custom: 'Custom',
     b_osm: 'OSM', b_light: 'Grey', b_sat: 'Satellite', changed: n => `${n} changed`,
     queued: 'Queued…', done: 'Done', error: 'Error', cancelled: 'Cancelled',
     s_size: 'Size', s_outer: 'Outer size (with ledge)', s_scale: 'Scale', s_tris: 'Triangles', s_vol: 'Volume',
@@ -27,8 +27,9 @@ const T = {
     tipPreviewColor: 'Preview colour only — not written to the files.', tintBtn: 'Tint',
     tipTint: 'Tint roads, water and vegetation in the preview so you can judge readability. The file is still one body.',
     tipSun: 'Sun height in the preview: lower = longer shadows, streets and lawns read better.',
-    tipExpand: 'Enlarge the 3D preview (Esc to return).', tipLayer: 'Click the spool to change the preview colour; the eye hides the layer.',
-    tipBase: 'Base: ground, terrain, frame ledge and rim', tipRoads: 'Roads: carriageways without sidewalks and paths',
+    tipExpand: 'Enlarge the 3D preview (Esc to return). Generate, the log and the results stay at hand in a floating panel.',
+    tipFpMin: 'Show or hide the log and results; Generate stays.', tipLayer: 'Click the spool to change the preview colour; the eye hides the layer.',
+    tipBase: 'Base: ground, terrain, frame ledge and rim', tipRoads: 'Roads: carriageways and railways, without sidewalks and paths',
     tipBuildings: 'Buildings, detailed models and spires', tipWater: 'Water: rivers, lakes, fountains', tipVegetation: 'Vegetation: parks, lawns, forest, trees',
   },
   ru: {
@@ -36,7 +37,7 @@ const T = {
     zoomFrame: 'Показать кадр', emptyPreview: 'Поставьте кадр на карте и нажмите «Сгенерировать».',
     viewIso: 'Изо', viewTop: 'Сверху', viewClose: 'Крупно', expand: 'Развернуть', collapse: 'Свернуть',
     generate: 'Сгенерировать', cancel: 'Отменить', themeDark: 'Тёмная', themeLight: 'Светлая',
-    p_max: 'Макс. детали', p_balanced: 'Сбалансированно', p_coarse: 'Обобщённо',
+    p_max: 'Макс. детали', p_balanced: 'Сбалансированно', p_coarse: 'Обобщённо', p_custom: 'Своя',
     b_osm: 'OSM', b_light: 'Серая', b_sat: 'Спутник', changed: n => `изменено: ${n}`,
     queued: 'В очереди…', done: 'Готово', error: 'Ошибка', cancelled: 'Отменено',
     s_size: 'Размер', s_outer: 'Внешний размер (с краем)', s_scale: 'Масштаб', s_tris: 'Треугольники', s_vol: 'Объём',
@@ -52,8 +53,9 @@ const T = {
     tipPreviewColor: 'Только цвет превью — в файлы не пишется.', tintBtn: 'Подкрасить',
     tipTint: 'Подкрасить дороги, воду и зелень в превью, чтобы оценить читаемость. Файл остаётся одним телом.',
     tipSun: 'Высота солнца в превью: ниже — длиннее тени, улицы и газоны читаются лучше.',
-    tipExpand: 'Увеличить 3D-превью (Esc — вернуть).', tipLayer: 'Клик по катушке — цвет превью; глаз скрывает слой.',
-    tipBase: 'Основа: земля, рельеф, края под рамку и бортик', tipRoads: 'Дороги: проезжие части без тротуаров и тропинок',
+    tipExpand: 'Увеличить 3D-превью (Esc — вернуть). «Сгенерировать», журнал и результаты остаются под рукой в плавающей панели.',
+    tipFpMin: 'Показать или скрыть журнал и результаты; кнопка генерации остаётся.', tipLayer: 'Клик по катушке — цвет превью; глаз скрывает слой.',
+    tipBase: 'Основа: земля, рельеф, края под рамку и бортик', tipRoads: 'Дороги: проезжие части и железные дороги, без тротуаров и тропинок',
     tipBuildings: 'Здания, детальные модели и шпили', tipWater: 'Вода: реки, озёра, фонтаны', tipVegetation: 'Растительность: парки, газоны, лес, деревья',
   },
 };
@@ -141,6 +143,7 @@ function applyStatic() {
   document.querySelectorAll('#theme button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === theme)));
   setTip($('#singleColor'), t('tipPreviewColor'));
   setTip($('#expand'), t('tipExpand'));
+  setTip($('#fpMin'), t('tipFpMin'));
   setTip($('#tint'), t('tipTint'));
   setTip($('#sunWrap'), t('tipSun'));
   $('#expand').textContent = $('#viewport').classList.contains('max') ? t('collapse') : t('expand');
@@ -181,6 +184,10 @@ for (const k of ['road_ranks', 'road_mode', 'road_depth_mm', 'road_width_scale',
 for (const k of ['water_kinds', 'water_depth_mm', 'min_water_mm2', 'water_lines']) DEPS[k] = s => s.water;
 for (const k of ['veg_kinds', 'veg_mode', 'veg_height_mm', 'min_veg_mm2', 'cut_paths']) DEPS[k] = s => s.vegetation;
 for (const k of ['tree_source', 'tree_spacing_m', 'tree_crown_m', 'tree_height_m', 'tree_shape', 'tree_min_mm']) DEPS[k] = s => s.trees;
+for (const k of ['rail_kinds', 'rail_yards', 'rail_width_m', 'rail_merge_m']) DEPS[k] = s => s.rails;
+DEPS.road_mode = DEPS.road_depth_mm = s => s.roads || s.rails;      // railways share the road layer
+DEPS.landmark_mode = s => s.buildings && s.buildings_src === 'yandex';
+DEPS.landmark_block_mm = s => s.buildings && s.buildings_src === 'yandex' && s.landmark_mode === 'blocky';
 const enabled = k => (DEPS[k] ? DEPS[k](S) : true);
 
 // ------------------------------------------------------------------ option panels
@@ -336,28 +343,47 @@ function change(k, v, { silent = false } = {}) {
   if (['color_mode', 'road_mode', 'road_depth_mm', 'veg_mode', 'veg_height_mm', 'water_depth_mm', 'exag_buildings', 'base_mm'].includes(k)) renderRail();
 }
 
-// ------------------------------------------------------------------ presets
-function renderPresets() {
-  const host = $('#presets');
-  host.innerHTML = '';
-  for (const id of ['max', 'balanced', 'coarse']) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.p = id;
-    b.textContent = t('p_' + id);
-    setTip(b, L(schema.preset_tips?.[id]));
-    b.addEventListener('click', () => {
-      for (const [k, v] of Object.entries(schema.presets[id])) { S[k] = v; ctrls[k]?.set(v); }
-      save();
-      refreshCtlState();
-    });
-    host.appendChild(b);
+// ------------------------------------------------------------------ detail slider
+// 0 = coarse, 50 = balanced (the defaults), 100 = max. Numbers are interpolated between the
+// neighbouring anchors and rounded to the option's step; choices come from the nearest anchor.
+function detailParams(d) {
+  const P = schema.presets, out = {};
+  const [a, b, f] = d >= 50 ? [P.balanced, P.max, (d - 50) / 50] : [P.coarse, P.balanced, d / 50];
+  for (const k of Object.keys(P.balanced)) {
+    const va = a[k], vb = b[k];
+    if (typeof va === 'number' && typeof vb === 'number') {
+      const st = items[k]?.step || 0.01;
+      out[k] = +(Math.round((va + (vb - va) * f) / st) * st).toFixed(6);
+    } else out[k] = f < 0.5 ? va : vb;
   }
+  return out;
+}
+function detailOfState() {
+  for (let d = 0; d <= 100; d += 5) {
+    const p = detailParams(d);
+    if (Object.entries(p).every(([k, v]) => JSON.stringify(S[k]) === JSON.stringify(v))) return d;
+  }
+  return null;
+}
+function renderPresets() {
+  const r = $('#detail');
+  setTip($('#detailWrap'), L(schema.detail_tip), t('detail'));
+  r.oninput = () => {
+    const d = +r.value;
+    for (const [k, v] of Object.entries(detailParams(d))) { S[k] = v; ctrls[k]?.set(v); }
+    store.set('detail', d);
+    save();
+    refreshCtlState();
+  };
   markPreset();
 }
 function markPreset() {
-  const hit = Object.entries(schema.presets).find(([, p]) => Object.entries(p).every(([k, v]) => JSON.stringify(S[k]) === JSON.stringify(v)));
-  document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', String(!!hit && b.dataset.p === hit[0])));
+  const d = detailOfState();
+  const r = $('#detail');
+  if (d !== null) { r.value = d; store.set('detail', d); } else r.value = store.get('detail', 50);
+  const name = d === null ? t('p_custom') : d === 0 ? t('p_coarse') : d === 50 ? t('p_balanced') : d === 100 ? t('p_max') : String(d);
+  $('#detailVal').textContent = d === null || [0, 50, 100].includes(d) ? name : `${d} / 100`;
+  $('#detailWrap').classList.toggle('custom', d === null);
 }
 
 // ------------------------------------------------------------------ readout / notice
@@ -650,6 +676,10 @@ function toggleExpand(force) {
   const vp = $('#viewport');
   const on = force ?? !vp.classList.contains('max');
   vp.classList.toggle('max', on);
+  // expanded: Generate, progress, log and results float over the preview (same nodes, moved)
+  const parts = [$('#runRow'), $('#log'), $('#results')];
+  if (on) $('#floatPanel').append(...parts); else $('#rail').after(...parts);
+  $('#log').scrollTop = 1e9;
   $('#expand').setAttribute('aria-pressed', String(on));
   $('#expand').textContent = on ? t('collapse') : t('expand');
   requestAnimationFrame(() => { resize3d(); });
@@ -763,6 +793,12 @@ function bind() {
   });
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   $('#expand').addEventListener('click', () => toggleExpand());
+  $('#fpMin').addEventListener('click', () => {
+    const fp = $('#floatPanel'), mini = !fp.classList.contains('mini');
+    fp.classList.toggle('mini', mini);
+    $('#fpMin').setAttribute('aria-expanded', String(!mini));
+    $('#fpMin').textContent = mini ? '▸' : '▾';
+  });
   $('#tint').addEventListener('click', () => { tint = !tint; store.set('tint', tint); recolor(); });
   const sr = $('#sun');
   sr.value = sunElev;

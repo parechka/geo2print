@@ -38,9 +38,10 @@
 
 <main class="grid">
   <aside class="params" id="params" aria-label="Parameters">
-    <div class="presets">
-      <div class="label" data-i18n="detail"></div>
-      <div class="seg" id="presets" role="group"></div>
+    <div class="presets" id="detailWrap">
+      <label class="drow" for="detail"><span class="label" data-i18n="detail"></span><output id="detailVal"></output></label>
+      <input type="range" id="detail" min="0" max="100" step="5">
+      <div class="dends" aria-hidden="true"><span data-i18n="p_coarse"></span><span data-i18n="p_balanced"></span><span data-i18n="p_max"></span></div>
     </div>
     <div id="groups"></div>
   </aside>
@@ -68,11 +69,12 @@
       </div>
       <div class="dims" id="dims"></div>
       <label class="sun" id="sunWrap"><span aria-hidden="true">☀</span><input type="range" id="sun" min="4" max="88" step="1" aria-label="Sun height"></label>
+      <div class="floatp" id="floatPanel"><button type="button" class="fp-min" id="fpMin" aria-expanded="true" aria-label="Log">▾</button></div>
     </div>
 
     <div class="rail" id="rail" aria-label="Layers"></div>
 
-    <div class="run">
+    <div class="run" id="runRow">
       <button type="button" class="primary" id="build"><span data-i18n="generate"></span><kbd>Ctrl ⏎</kbd></button>
       <button type="button" class="ghost" id="cancel" hidden data-i18n="cancel"></button>
       <div class="progress" id="progress" hidden><div class="pbar"><i id="pfill"></i></div><span id="pstage"></span></div>

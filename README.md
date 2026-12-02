@@ -2,7 +2,7 @@
 
 A local web tool that turns a frame on a map into a printable 3D city tile:
 - buildings at true height, with roofs and detailed landmarks;
-- recessed roads, lowered water and raised parks;
+- recessed roads and railways, lowered water with bridges kept solid, and raised parks;
 - trees;
 - terrain from a digital elevation model.
 
@@ -51,10 +51,11 @@ Set the environment variable `GEO2PRINT_PORT` to use a different port.
 2. **Options.**
    - Every option and every choice has a tooltip that explains it and states its default.
    - Changed options are marked with a dot.
-   - Presets (Max detail, Balanced, Coarse) set the detail level in one click.
+   - The Detail slider sets every detail option at once: 0 is coarse, 50 is balanced (the defaults), 100 is max detail. Changing one of those options by hand shows "Custom".
 3. **Generate** (Ctrl+Enter). The log shows time and memory use for each stage.
 4. **Preview.**
-   - Expand the preview to rotate and zoom it. The vertical ☀ slider sets the sun height: a low sun gives long shadows, so recessed streets and raised lawns show clearly.
+   - Expand the preview to rotate and zoom it. Generate, the log and the results (with the slicer check) move into a floating panel over the preview, so you can change options on the left and rebuild without collapsing it.
+   - The vertical ☀ slider sets the sun height: a low sun gives long shadows, so recessed streets and raised lawns show clearly.
    - In one-body mode, Tint colours roads, water and vegetation in the preview only.
    - In layers mode, each part has its own preview colour and visibility toggle.
 5. **Download** the STL and 3MF files from the results panel. They are also saved in `out/<job>/`.
@@ -65,8 +66,10 @@ Set the environment variable `GEO2PRINT_PORT` to use a different port.
 |---|---|
 | Buildings | OpenStreetMap (`height`, `building:levels`, `building:part`, `roof:shape`), or Yandex (see below) |
 | Roads | OSM centrelines widened by class and lanes, or Yandex carriageway polygons |
+| Railways | OSM surface tracks (railway, light rail, metro open-air sections, optionally tram); tunnels are skipped |
+| Bridges | Every bridge from OSM (roads, rail, footbridges, `man_made=bridge` areas) and, with Yandex roads, Yandex bridge spans |
 | Water | OSM rivers and canals, lakes and ponds, fountains. Each pond's level comes from its own shoreline. |
-| Vegetation | OSM parks, forest, grass and scrub. Optional trees from OSM `natural=tree` points, or filled into parks and forest. |
+| Vegetation | OSM parks, forest, grass and scrub, or Yandex parks and lawns. Optional trees from OSM `natural=tree` points, or filled into parks and forest. |
 | Terrain | Copernicus DEM GLO-30, downloaded automatically for any location. Buildings and trees are masked out of the surface model. |
 
 - **OpenStreetMap.** Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/). A tile printed from OSM data is a Produced Work under the ODbL, so credit "© OpenStreetMap contributors" wherever you show or share it. geo2print engraves this credit on the bottom of every tile.
@@ -77,7 +80,7 @@ Set the environment variable `GEO2PRINT_PORT` to use a different port.
 
 ### Yandex data: read this before using it
 
-geo2print can optionally read buildings, roads, lawns and 3D landmark models from Yandex Maps' public map tiles. It is off by default, and it exists for personal experiments in regions where Yandex has better data than OSM.
+geo2print can optionally read buildings, roads, bridges, parks, lawns and 3D landmark models from Yandex Maps' public map tiles. It is off by default, and it exists for personal experiments in regions where Yandex has better data than OSM.
 
 - Yandex offers **no open export** of this data, and the [Yandex Maps terms of use](https://yandex.ru/legal/maps_termsofuse/) do not allow automated extraction. **Using this provider is your own responsibility.** Do not use Yandex data for anything you publish, sell or distribute.
 - The tile format is decoded by geo2print's own code (`core/yandex.py`, `core/ytm.py`). No Yandex code is included or executed.
@@ -91,6 +94,10 @@ Road defaults were checked on three Central and Eastern European city centres, i
 - **Depth and width.** Roads are recessed 0.8 mm (about 4 layers, which reads in one colour), with a minimum width of 0.6 mm.
 - **Major roads.** On major roads (classes up to 3), dual carriageways closer than 8 m are merged, and islands up to 600 m² are filled.
 
+Railways and bridges:
+- **Railways** join the road layer: same relief and, in layers mode, the same part. Each track is a 5 m bed (never thinner than the road minimum width), and parallel tracks closer than 12 m merge into one band, so a station reads as one corridor rather than a comb of slits. Station tracks and sidings are on by default; trams are off because most run inside streets.
+- **Bridges** stay solid over water. Footbridges are widened to the road minimum width so they print.
+
 Other layers:
 - Vegetation is raised 0.6 mm.
 - Water sits 1.2 mm below its shore.
@@ -103,6 +110,10 @@ The geometry was verified by raycasting a test tile against the expected heights
 
 ## Detail control
 
+- **Detail slider.** One control for the minimum feature, the smallest buildings, water and lawns kept, road and outline simplification, island filling and the block size. Numbers are interpolated between the Coarse (0), Balanced (50) and Max (100) settings.
+- **Detailed models** (Yandex landmark models and building meshes):
+  - *Exact* builds a prism under every triangle, so walls and slopes stay crisp with no overhangs. Fins, spikes and antennas thinner than the minimum feature are then cut off: the model is sliced every 0.1 mm, and any part of a slice that disappears under a morphological opening of that width is removed from that height up. Hairline cracks between mesh triangles are closed first, so towers are not mistaken for slivers.
+  - *Blocky* rebuilds the model as stacked tiers of the chosen block size: the step height is the block size and outlines are simplified by half of it. Towers and domes become stacked blocks.
 - **Islands and medians.** "Fill islands & medians" is No, Major roads (classes up to N) or All roads. It also sets the carriageway merge distance and the hole-fill area.
 - **Simplification.** Separate Douglas–Peucker tolerances for roads and for buildings.
 - **Minimum feature** (default 0.6 mm, about 1.5 × a 0.4 mm nozzle):
@@ -138,12 +149,12 @@ Every body and part goes through these steps before export:
 
 The 3MF stores vertices with 9 significant digits, the exact float32 value, so it welds exactly like the STL. The result appears in the results panel and in `report.json` (`non_manifold_edges`).
 
-`tools_check_manifold.py` builds three test tiles and re-reads every written file with independent code:
-- the tiles are Prague in one-body mode, Vienna in layers mode with trees and a frame ledge, and Minsk in layers mode with Yandex data;
+`tools_check_manifold.py` builds five test tiles and re-reads every written file with independent code:
+- the tiles are Prague old town in one-body mode; Vienna in layers mode with trees and a frame ledge; Minsk in layers mode with Yandex data; Minsk with Yandex models in Blocky mode; and Prague's main station and Vltava rail bridges in layers mode;
 - for each STL it checks bad edges and flipped faces;
 - for each 3MF part it checks both by the part's own vertex indices and welded by position.
 
-All three tiles currently report 0.
+All five tiles currently report 0.
 
 ## Memory safety
 
@@ -161,7 +172,7 @@ A build that hits the cap stops with a message instead of freezing the machine.
 - `core/build.py`: the generator (manifold3d booleans, shapely, numpy).
 - `core/osm.py`, `core/dem.py`, `core/yandex.py`, `core/landmarks.py`: the data providers.
 - `core/ytm.py`: decoder for Yandex's detailed building meshes.
-- `core/envelope.py`: exact 2.5D printable envelope (a prism under each triangle), so nothing overhangs.
+- `core/envelope.py`: exact 2.5D printable envelope (a prism under each triangle), so nothing overhangs; thin-part removal and the blocky tiers.
 - `core/export.py`: STL, 3MF and GLB writers.
 - `core/memguard.py`: the memory cap.
 - `web/`: the UI (Leaflet, three.js).

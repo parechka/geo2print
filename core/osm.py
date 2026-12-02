@@ -14,7 +14,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import linemerge
 
 from .common import CACHE, UA, U, fnum, key_of
-from .model import Building, MapData, Road, ROAD_RANK_OSM, road_width_osm
+from .model import Building, MapData, Rail, Road, ROAD_RANK_OSM, road_width_osm
 
 OVERPASS = ["https://overpass-api.de/api/interpreter",
             "https://overpass.private.coffee/api/interpreter",
@@ -32,7 +32,8 @@ QUERY = """
   way["amenity"="fountain"]({b}); node["amenity"="fountain"]({b});
   way["highway"]({b});
   way["area:highway"]({b});
-  way["railway"~"rail|tram|light_rail|subway"]({b});
+  way["railway"~"^(rail|tram|light_rail|subway|narrow_gauge)$"]({b});
+  way["man_made"="bridge"]({b}); relation["man_made"="bridge"]({b});
   way["leisure"~"park|garden|pitch|playground"]({b}); relation["leisure"~"park|garden"]({b});
   way["landuse"~"grass|forest|recreation_ground|meadow|cemetery|village_green|flowerbed"]({b});
   relation["landuse"~"grass|forest"]({b});
@@ -46,7 +47,7 @@ out geom;
 def fetch(bbox, log=print):
     """bbox = (W, S, E, N). Кэш по округлённому bbox."""
     W, S, E, N = bbox
-    k = key_of("osm", round(W, 4), round(S, 4), round(E, 4), round(N, 4))
+    k = key_of("osm", QUERY, round(W, 4), round(S, 4), round(E, 4), round(N, 4))   # новый запрос = новый кэш
     f = CACHE / "osm" / f"{k}.json"
     if f.exists():
         log("OSM: cached")
@@ -277,10 +278,14 @@ def parse(js, proj, data: MapData, opts, layers=("buildings", "roads", "water", 
             w = road_width_osm(t)
             bridge = bool(t.get("bridge")) and t.get("bridge") != "no"
             data.roads.append(Road(ln, rank, w, bridge=bridge, tunnel=tunnel, src="osm"))
-        for ln, t in P.lines(lambda t: t.get("railway") in ("rail", "tram", "light_rail")):
-            if t.get("tunnel") or str(t.get("layer", "0")).startswith("-"):
+        for ln, t in P.lines(lambda t: t.get("railway") in ("rail", "tram", "light_rail", "subway", "narrow_gauge")):
+            if t.get("tunnel") not in (None, "no") or t.get("location") == "underground"                     or str(t.get("layer", "0")).startswith("-"):
                 continue
-            data.rails.append(ln)
+            data.rails.append(Rail(ln, t["railway"],
+                                   service=t.get("service") in ("siding", "yard", "spur", "crossover"),
+                                   bridge=t.get("bridge") not in (None, "no")))
+        for g, t in P.areas(lambda t: t.get("man_made") == "bridge"):
+            data.bridges.append(g)
     if "vegetation" in layers:
         for g, t in P.areas(lambda t: t.get("leisure") in ("park", "garden")
                             or t.get("landuse") in ("grass", "forest", "recreation_ground", "meadow",

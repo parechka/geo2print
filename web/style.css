@@ -106,9 +106,12 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------- params */
 .presets { padding: 12px 14px; border-bottom: 1px solid var(--rule); background: var(--panel); position: sticky; top: 0; z-index: 2; }
-.presets .label { font-size: 11px; color: var(--ink-2); margin-bottom: 6px; }
-.presets .seg { display: flex; }
-.presets .seg button { flex: 1 1 0; padding: 5px 4px; font-size: 12px; min-width: 0; white-space: normal; }
+.presets .drow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.presets .label { font-size: 11px; color: var(--ink-2); }
+.presets output { font-family: var(--f-num); font-size: 11px; color: var(--ink); }
+.presets.custom output { color: var(--survey-2); }
+.presets input[type=range] { width: 100%; margin: 6px 0 2px; }
+.presets .dends { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink-3); }
 details.group { border-bottom: 1px solid var(--rule); }
 details.group > summary {
   list-style: none; cursor: pointer; padding: 11px 14px; display: flex; align-items: center; gap: 8px;
@@ -211,6 +214,20 @@ input[type=range]:focus-visible::-webkit-slider-thumb { border-color: var(--surv
   border-left: 1px solid var(--rule); box-shadow: var(--shadow);
 }
 #view3d { width: 100%; height: 100%; display: block; }
+/* expanded preview: Generate + progress + log + results float over the scene */
+.floatp { display: none; }
+.viewport.max .floatp {
+  display: flex; flex-direction: column; position: absolute; left: 12px; top: 12px; z-index: 3;
+  width: min(380px, calc(100% - 70px)); max-height: calc(100% - 56px); overflow-y: auto;
+  background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--rule);
+  border-radius: var(--r); box-shadow: var(--shadow);
+}
+.floatp .run { padding: 10px 40px 10px 12px; }
+.floatp .log { max-height: 130px; padding: 0 12px; }
+.floatp .results { padding: 8px 12px 12px; margin-top: 6px; }
+.floatp.mini .log, .floatp.mini .results { display: none; }
+.fp-min { position: absolute; top: 9px; right: 8px; width: 26px; height: 26px; border: 1px solid var(--rule);
+          background: var(--field); color: var(--ink-2); border-radius: var(--r); cursor: pointer; font-size: 12px; line-height: 1; }
 .view-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-3); text-align: center;
               pointer-events: none; padding: 20px; }
 .view-empty p { margin: 0; max-width: 260px; font-size: 12px; }

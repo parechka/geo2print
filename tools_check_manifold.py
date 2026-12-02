@@ -23,6 +23,9 @@ CASES = {
                       "trees": True, "ledge_mm": 6},
     "minsk_yandex_layers": {"center_lat": 53.9062, "center_lon": 27.5532, "width_m": 1200, "buildings_src": "yandex",
                             "roads_src": "yandex", "vegetation_src": "both", "trees": True, "color_mode": "multi"},
+    "minsk_yandex_blocky": {"center_lat": 53.9062, "center_lon": 27.5532, "width_m": 1200, "buildings_src": "yandex",
+                            "roads_src": "yandex", "vegetation_src": "yandex", "landmark_mode": "blocky"},
+    "prague_rail_bridges": {"center_lat": 50.0905, "center_lon": 14.4360, "width_m": 2000, "color_mode": "multi"},
 }
 
 

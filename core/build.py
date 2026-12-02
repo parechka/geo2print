@@ -388,7 +388,7 @@ class Builder:
         need_osm_layers = ["water"]
         if o["buildings"] and o["buildings_src"] == "osm":
             need_osm_layers.append("buildings")
-        if o["roads"] and o["roads_src"] == "osm" or o["cut_paths"] or o["bridges"]:
+        if o["roads"] and o["roads_src"] == "osm" or o["cut_paths"] or o["bridges"] or o["rails"]:
             need_osm_layers.append("roads")
         if o["vegetation"] and o["vegetation_src"] in ("osm", "both") or o["terrain"]:
             need_osm_layers.append("vegetation")
@@ -403,6 +403,7 @@ class Builder:
         data.water_lines = osm_data.water_lines
         data.trees = osm_data.trees
         data.rails = osm_data.rails
+        data.bridges = list(osm_data.bridges)
         if o["buildings_src"] == "osm":
             data.buildings = osm_data.buildings
         if o["roads_src"] == "osm":
@@ -434,6 +435,7 @@ class Builder:
                 # тротуары/тропинки для прорезки газонов — из OSM, если у Яндекса мало
                 data.roads = ydata.roads + [r for r in osm_data.roads if r.rank == 8]
                 data.road_islands = ydata.road_islands
+                data.bridges += ydata.bridges
             if "vegetation" in ylayers:
                 data.vegetation += ydata.vegetation
             if not ydata.buildings and "buildings" in ylayers:
@@ -444,7 +446,8 @@ class Builder:
         self.data = data
         self.report["counts"] = {"buildings": len(data.buildings), "landmarks": len(data.landmarks),
                                  "roads": len(data.roads), "water": len(data.water),
-                                 "vegetation": len(data.vegetation), "trees_osm": len(data.trees)}
+                                 "vegetation": len(data.vegetation), "trees_osm": len(data.trees),
+                                 "rails": len(data.rails), "bridges": len(data.bridges)}
         self.log("data", f"Data: {len(data.buildings)} buildings, {len(data.landmarks)} models, "
                          f"{len(data.roads)} roads, {len(data.water)} water, {len(data.vegetation)} vegetation", 20)
 
@@ -498,12 +501,13 @@ class Builder:
             fx["water_dropped"] = n0 - len(polys(water))
         # --- дороги
         roads = Polygon()
-        bridges = Polygon()
         paths = Polygon()
         min_w = float(o["road_min_width_mm"]) / self.s
         ranks = set(int(x) for x in o["road_ranks"])
+        brs = []                                   # пролёты мостов (м), любой источник и класс
+        rm = Polygon()
         if o["roads"] or o["cut_paths"] or o["bridges"]:
-            major, minor, brs, pth = [], [], [], []
+            major, minor, pth = [], [], []
             for rd in d.roads:
                 if rd.tunnel:
                     continue
@@ -514,12 +518,11 @@ class Builder:
                     g = rd.geom
                 if rd.rank == 8:
                     pth.append(g)
-                if rd.bridge and rd.rank <= 6:
-                    brs.append(g.buffer(1.5))
+                if rd.bridge:
+                    brs.append(g)
                 if rd.rank not in ranks:
                     continue
                 (major if rd.rank <= int(o["islands_rank_max"]) else minor).append(g)
-            bridges = self.to_mm(U(brs)) if brs else Polygon()
             paths = self.to_mm(U(pth)) if pth else Polygon()
             if o["roads"]:
                 mj = U(major)
@@ -537,12 +540,44 @@ class Builder:
                 rm = U([mj, mn])
                 if float(o["road_simplify_m"]) > 0:
                     rm = rm.simplify(float(o["road_simplify_m"]))
-                roads = self.to_mm(rm).intersection(area)
-                roads = opening(roads, min(mf, float(o["road_min_width_mm"])) / 2)
-                roads = drop_small(roads, 1.0)
-        if o["bridges"] and not bridges.is_empty:
+        # --- железные дороги: полотно на каждый путь, параллельные пути станций сливаются в одну полосу
+        rails_m = Polygon()
+        if o["rails"] and d.rails:
+            kinds = set(o["rail_kinds"])
+            if "rail" in kinds:
+                kinds.add("narrow_gauge")
+            rw = max(float(o["rail_width_m"]), min_w)
+            rg = []
+            for r in d.rails:
+                if r.kind not in kinds or (r.service and not o["rail_yards"]):
+                    continue
+                g = r.geom.buffer(rw / 2, cap_style="flat", join_style="round")
+                rg.append(g)
+                if r.bridge:
+                    brs.append(g)
+            if rg:
+                rails_m = U(rg)
+                mg = float(o["rail_merge_m"])
+                if mg > 0:
+                    rails_m = closing(rails_m, mg / 2)
+                fx["rail_tracks"] = len(rg)
+        if not rm.is_empty or not rails_m.is_empty:
+            roads = self.to_mm(U([rm, rails_m])).intersection(area)
+            roads = opening(roads, min(mf, float(o["road_min_width_mm"])) / 2)
+            roads = drop_small(roads, 1.0)
+        # --- мосты: всё, что помечено мостом у любого источника, остаётся сушей над водой
+        if o["bridges"]:
+            if o["roads_src"] != "osm":            # мосты OSM — в дополнение к мостам Яндекса
+                for rd in getattr(self, "osm_data", MapData()).roads:
+                    if rd.bridge and not rd.tunnel and rd.geom.geom_type == "LineString":
+                        brs.append(rd.geom.buffer(max(rd.width, min_w) / 2, cap_style="flat"))
+            brs += list(d.bridges)
+        bridges = self.to_mm(U([g.buffer(1.5) for g in brs])).intersection(area) if brs else Polygon()
+        if o["bridges"] and not bridges.is_empty and not water.is_empty:
+            w0 = water.area
             water = water.difference(bridges)
             water = drop_small(opening(water, mf / 2), float(o["min_water_mm2"]))
+            fx["bridges_over_water_mm2"] = round(w0 - water.area, 1)
         roads = roads.difference(water.buffer(0.05)) if not roads.is_empty else roads
         # --- растительность
         veg = Polygon()
@@ -556,6 +591,7 @@ class Builder:
             veg = opening(veg, mf / 2)
             veg = drop_small(veg, float(o["min_veg_mm2"]))
         self.water2d, self.roads2d, self.veg2d = water, roads, veg
+        self.bridges2d = bridges
         self.forest2d = U([self.to_mm(g) for g, k in d.vegetation if k in ("forest", "park")]).intersection(area) \
             if o["trees"] else Polygon()
         self.log("layers", f"2D: roads {roads.area:.0f} mm², water {water.area:.0f} mm², "
@@ -706,6 +742,9 @@ class Builder:
         # детальные модели
         if o["landmark_mode"] != "off" and self.data.landmarks:
             from . import envelope
+            mf = float(o["min_feature_mm"])
+            blk = float(o["landmark_block_mm"])
+            cut_v, n_cut = 0.0, 0
             for lm in self.data.landmarks:
                 hull_mm = self.to_mm(lm.hull)
                 if not hull_mm.intersects(self.area):
@@ -720,7 +759,16 @@ class Builder:
                     Zv = np.minimum(Zv, zmin + cap)
                 VV = np.column_stack([X, Y, Zv])
                 m = envelope.envelope_solid(VV, np.asarray(lm.F), 0.2)
+                if o["landmark_mode"] == "blocky":
+                    m = envelope.terrace(m, blk, mf / 2, zmin, 0.2, simplify=blk / 2)
+                else:
+                    m, cv = envelope.drop_thin(m, mf / 2, zmin, zb=0.2)
+                    if cv > 1e-3:
+                        cut_v += cv
+                        n_cut += 1
                 sols.append(m ^ prism(self.area, -1, BIG))
+            if n_cut:
+                self.report["fixes"]["landmark_thin_parts"] = {"models": n_cut, "mm3": round(cut_v, 2)}
         return sols
 
     def tree_solids(self):
