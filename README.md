@@ -12,7 +12,7 @@ It is a universal generator with no printer, filament or slicer assumptions. Two
 
 The UI is English by default (Russian is available), with a dark theme by default (light is available).
 
-> **Built with Claude.** This project was written with [Claude](https://www.anthropic.com/claude), Anthropic's AI model, working in Claude Code. The author set the goals, made the design decisions and tested every version on real cities and prints. Claude wrote the code, the geometry pipeline and this README.
+> **Built with Claude.** This project was written with [Claude](https://www.anthropic.com/claude), Anthropic's AI model, working in Claude Code. Claude wrote the code, the geometry pipeline and this README.
 
 ## Install and run
 
